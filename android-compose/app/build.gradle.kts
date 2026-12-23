@@ -12,8 +12,9 @@ android {
         applicationId = "com.yesnewbeebar.brr"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        // 每次发版递增；versionName 与桌面端 fluent_ui/__init__.py 的 APP_VERSION 保持一致
+        versionCode = 3
+        versionName = "1.1.1"
 
         // Chaquopy：只打 arm64，包小一半；Python 核心通过它运行
         ndk { abiFilters += listOf("arm64-v8a") }

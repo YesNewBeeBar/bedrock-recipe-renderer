@@ -3,26 +3,19 @@ package com.yesnewbeebar.brr
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.OpenableColumns
-import androidx.activity.result.ActivityResultLauncher
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import org.json.JSONObject
 import java.io.File
+
+/** 外观模式：跟随系统 / 浅色 / 深色（写入 Prefs 的 appearance 键）。 */
+val APPEARANCE_MODES = listOf("system", "light", "dark")
 
 // ---------------------------------------------------------------- 记忆（与旧版同一份语义）
 /**
  * 记住用户的选择：出图目录、BP/RP、原版包、参数、主题。
- * 主题规则与桌面端一致：**只有第一次**跟随设备，之后一律用用户自己的选择。
+ * 外观默认跟随系统；用户选过浅色 / 深色后按选择来。
  */
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("brr", Context.MODE_PRIVATE)
@@ -56,35 +49,23 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("local_only", true)
         set(v) = sp.edit().putBoolean("local_only", v).apply()
 
-    /** 主题：null = 还没选过（首次），此时跟随设备。 */
-    var themeDark: Boolean?
-        get() = if (sp.contains("theme_dark")) sp.getBoolean("theme_dark", false) else null
-        set(v) = sp.edit().putBoolean("theme_dark", v ?: false).apply()
-
-    fun resolveDark(ctx: Context): Boolean {
-        themeDark?.let { return it }
-        val night = (ctx.resources.configuration.uiMode and
-                Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        themeDark = night          // 写回：以后都尊重它
-        return night
-    }
-}
-
-// ---------------------------------------------------------------- 主题
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF2F7CF6), onPrimary = Color.White,
-    surface = Color(0xFFFFFBFE), background = Color(0xFFF7F7FA),
-    surfaceVariant = Color(0xFFEDEEF2), onSurface = Color(0xFF111318),
-)
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF4F8DF7), onPrimary = Color.White,
-    surface = Color(0xFF1B1D21), background = Color(0xFF14161A),
-    surfaceVariant = Color(0xFF26292F), onSurface = Color(0xFFECEEF2),
-)
-
-@Composable
-fun BrrTheme(dark: Boolean, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
+    /**
+     * 外观模式。旧版本只存 theme_dark（布尔），读到就迁移成对应的固定外观；
+     * 都没有时默认跟随系统。
+     */
+    var appearance: String
+        get() {
+            val saved = sp.getString("appearance", "")
+            if (saved != null && saved in APPEARANCE_MODES) return saved
+            val legacy = if (sp.contains("theme_dark")) {
+                if (sp.getBoolean("theme_dark", false)) "dark" else "light"
+            } else {
+                "system"
+            }
+            sp.edit().putString("appearance", legacy).apply()
+            return legacy
+        }
+        set(v) = sp.edit().putString("appearance", if (v in APPEARANCE_MODES) v else "system").apply()
 }
 
 // ---------------------------------------------------------------- 文件访问（沿用旧版机制）

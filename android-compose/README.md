@@ -2,7 +2,9 @@
 
 把 Minecraft 基岩版附加包的配方渲染成**和游戏内界面一致**的 PNG 图片。
 
-- **界面**：Kotlin + Jetpack Compose（Material 3），明暗主题，首次启动跟随系统、之后记住用户选择
+- **界面**：Kotlin + Jetpack Compose（Material 3），底部三个页面：主页（出图）/ 设置（外观与出图选项）/ 关于（版本、更新、许可）
+- **外观**：跟随系统 / 浅色 / 深色，跟随系统时随系统深浅色切换
+- **版本号**：与桌面端保持一致；在线更新同样读取 release 的 tag 作最新版本
 - **渲染核心**：与桌面端**共用同一份** `mcrender/`（Python），经 Chaquopy 在应用内运行
 - **文件访问**：系统 Storage Access Framework
   （`ACTION_OPEN_DOCUMENT` / `ACTION_OPEN_DOCUMENT_TREE`），tree URI 还原成真实路径，
@@ -22,9 +24,17 @@ gradle assembleRelease      # 输出 app/build/outputs/apk/release/
 
 | 路径 | 说明 |
 |---|---|
-| `app/src/main/java/…/MainActivity.kt` | Compose 界面 |
-| `app/src/main/java/…/Core.kt` | 主题、偏好记忆、SAF 文件访问 |
+| `app/src/main/java/…/MainActivity.kt` | 唯一 Activity：解析外观、挂上 `BrrApp` |
+| `app/src/main/java/…/AppController.kt` | 界面共享状态：路径、参数、日志、出图、更新 |
+| `app/src/main/java/…/Core.kt` | 偏好记忆（含外观模式迁移）、SAF 文件访问 |
 | `app/src/main/java/…/Py.kt` | Chaquopy 桥（只做参数传递） |
+| `app/src/main/java/…/Updater.kt` | 读取 GitHub Release，只下载 `.apk` |
+| `app/src/main/java/…/ui/Theme.kt` | 配色与 `BrrTheme` |
+| `app/src/main/java/…/ui/Components.kt` | 卡片、设置项、下拉选择等通用组件 |
+| `app/src/main/java/…/ui/HomeScreen.kt` | 主页：选择文件 / 输出目录 / 开始出图 / 日志 |
+| `app/src/main/java/…/ui/SettingsScreen.kt` | 设置页：外观、版式、缩放、阴影、Wiki 图标、只用本地、原版包 |
+| `app/src/main/java/…/ui/AboutScreen.kt` | 关于页：版本、检查更新、GitHub 仓库、开源许可 |
+| `app/src/main/java/…/ui/BrrApp.kt` | 底部导航 + 三个页面 + SAF 选择器 |
 | `app/src/main/python/brr_core.py` | 核心适配层（不含生图逻辑） |
 | `app/src/main/python/mcrender/` | **共用**的渲染核心（由同步脚本复制） |
 
@@ -33,5 +43,7 @@ gradle assembleRelease      # 输出 app/build/outputs/apk/release/
 ## JVM 界面测试
 
 ```bash
-gradle :app:testDebugUnitTest     # Robolectric 渲染 Compose 界面并断言控件
+gradle :app:testDebugUnitTest     # Robolectric 渲染三个页面并断言控件，另附界面截图
 ```
+
+截图输出到 `app/build/ui-<page>-<light|dark>.png`。

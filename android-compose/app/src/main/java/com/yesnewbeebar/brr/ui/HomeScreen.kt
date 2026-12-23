@@ -1,0 +1,229 @@
+package com.yesnewbeebar.brr.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yesnewbeebar.brr.AppController
+import com.yesnewbeebar.brr.BuildConfig
+
+/**
+ * 主页：一屏内放完 选文件 / 输出目录 / 可选路径 / 开始出图 / 日志。
+ * 外观与出图参数都在「设置」页，不再堆在这一页把按钮挤到屏幕外。
+ */
+@Composable
+fun HomeScreen(
+    controller: AppController,
+    onPickFiles: () -> Unit,
+    onPickDir: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
+            .padding(top = 10.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // 标题 + 版本
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("合成表生成器", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "基岩版配方 → 游戏内界面 PNG",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Text(
+                    "v${BuildConfig.VERSION_NAME}",
+                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+
+        // 选文件 / 压缩包：手机上没有拖放，这就是最显眼的入口
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .clickable(onClick = onPickFiles)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(26.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "选择配方 / 压缩包",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    "JSON · .mcaddon · .mcpack · .zip",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                )
+            }
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+
+        // 输出目录
+        SectionCard(contentPadding = 12) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "输出目录",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        controller.out.ifBlank { "未选择（必须）" },
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (controller.out.isBlank())
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                TextButton(onClick = { onPickDir("out") }) { Text("选择") }
+            }
+        }
+
+        // 行为包 / 资源包：手动指定时用，也可直接用压缩包
+        SectionCard(contentPadding = 6) {
+            CompactPathRow("行为包", controller.bp) { onPickDir("bp") }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+            )
+            CompactPathRow("资源包", controller.rp) { onPickDir("rp") }
+        }
+
+        // 开始出图：固定在主屏、始终可见
+        Button(
+            onClick = { controller.startRenderAll() },
+            enabled = !controller.busy,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            if (controller.busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (controller.busy) "正在出图…" else "开始出图",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+
+        if (controller.busy || controller.progress > 0f) {
+            LinearProgressIndicator(
+                progress = { controller.progress },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        // 日志
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "日志",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.weight(1f))
+            TextButton(
+                onClick = { controller.viewOutput() },
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            ) { Text("输出位置", fontSize = 12.sp) }
+            TextButton(
+                onClick = { controller.clearLog() },
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            ) { Text("清空", fontSize = 12.sp) }
+        }
+
+        Surface(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        ) {
+            val logScroll = rememberScrollState()
+            LaunchedEffect(controller.log) {
+                logScroll.scrollTo(logScroll.maxValue)
+            }
+            Box(
+                Modifier.fillMaxSize().verticalScroll(logScroll).padding(12.dp),
+            ) {
+                Text(
+                    controller.log.ifBlank { "日志会显示在这里" },
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = if (controller.log.isBlank())
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}

@@ -16,7 +16,7 @@ import java.util.regex.Pattern
  *
  * 与桌面端共用同一个仓库的 release，但**只认 .apk**：
  * 桌面端只认 .exe。两边绝不互下对方的文件（e.g. 手机下到 exe）。
- * 版本基准：桌面用 tag；手机用 APK 文件名里的版本（…-v1.0.1-Android.apk → 1.0.1）。
+ * 两端 versionName 相同，所以和桌面端一样直接拿 release 的 tag 当最新版本比较。
  */
 object Updater {
 
@@ -47,13 +47,6 @@ object Updater {
             if (x != y) return x > y
         }
         return false
-    }
-
-    /** 从 APK 文件名取版本：bedrock-recipe-renderer-v1.0.1-Android.apk → 1.0.1 */
-    fun versionFromName(name: String?): String {
-        val m = Pattern.compile("-v?(\\d+(?:\\.\\d+)+)-", Pattern.CASE_INSENSITIVE)
-            .matcher(name ?: "")
-        return if (m.find()) m.group(1) else ""
     }
 
     private fun getJson(url: String): JSONObject {
@@ -87,9 +80,7 @@ object Updater {
                 break
             }
         }
-        // 手机端的"最新版本"优先取 APK 文件名里的版本；取不到才回退 tag
-        val version = versionFromName(apkName).ifEmpty { tag }
-        return Info(tag, version, isNewer(version, current), apkName, apkUrl, size)
+        return Info(tag, tag, isNewer(tag, current), apkName, apkUrl, size)
     }
 
     /** 下载 APK 到私有目录；onProgress(done, total)。 */
