@@ -4,7 +4,8 @@
 - 只依赖标准库（urllib），方便单独测试，不把网络问题带进渲染核心。
 - **按平台挑文件**：桌面端只认 `.exe`（安装器），手机端只认 `.apk`。
   同一个 release 里两种文件并存，绝不能下错（e.g. 手机下到 exe）。
-- 版本比较用数字元组，并容忍 `v1.1.1` / `1.1.1` 两种标签写法。
+- 两端版本号一致，最新版本一律取 release 的 tag；数字元组比较，
+  并容忍 `v1.1.1` / `1.1.1` 两种标签写法。
 """
 from __future__ import annotations
 
@@ -80,17 +81,6 @@ def pick_asset(assets: list, platform: str = "windows") -> dict | None:
     return None
 
 
-def version_from_name(name: str) -> str:
-    """从安装包文件名里取版本号。
-
-    桌面与手机共用一个 release（tag 是桌面版本），但 APK 文件名自带手机版本：
-    ``bedrock-recipe-renderer-v1.0.0-Android.apk`` → ``1.0.0``。
-    取不到就返回空串，调用方回退到 tag。
-    """
-    m = re.search(r"-v?(\d+(?:\.\d+)+)-", str(name or ""), re.IGNORECASE)
-    return m.group(1) if m else ""
-
-
 def download(url: str, dest_dir: str | None = None, name: str = "",
              progress=None, timeout: float = 60.0) -> str:
     """下载到临时目录，返回文件路径。progress(done, total) 可为 None。"""
@@ -118,14 +108,11 @@ def download(url: str, dest_dir: str | None = None, name: str = "",
 def check(current: str, platform: str = "windows", timeout: float = 20.0) -> dict:
     """一次完整的检查：返回 {latest, newer, asset, page} 或抛 UpdateError。
 
-    版本基准：桌面用 release 的 tag；手机用 APK 文件名里的版本号
-    （一个 release 同时发布 exe 与 apk，tag 只代表桌面版本）。
+    版本基准：两端版本号一致，统一取 release 的 tag。
     """
     rel = latest_release(timeout=timeout)
     asset = pick_asset(rel["assets"], platform)
     base = rel["tag"]
-    if platform == "android" and asset:
-        base = version_from_name(asset["name"]) or base
     return {
         "latest": rel["tag"],
         "asset_version": base,
