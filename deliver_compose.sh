@@ -11,9 +11,9 @@ V=$(ls -d /root/android-sdk/build-tools/* 2>/dev/null | head -1)
 if [ -n "$V" ] && [ -x "$V/aapt" ]; then
     VER=$("$V/aapt" dump badging "$SRC" 2>/dev/null | grep -o "versionName='[^']*'" | head -1 | cut -d"'" -f2)
 else
-    VER=1.1.1
+    VER=1.1.2
 fi
-[ -z "$VER" ] && VER=1.1.1
+[ -z "$VER" ] && VER=1.1.2
 DST="${OUT_DIR:-$(dirname "$0")/release}/合成表生成器-v${VER}-Android.apk"
 mkdir -p "$(dirname "$DST")"
 cp -f "$SRC" "$DST"

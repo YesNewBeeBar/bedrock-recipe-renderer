@@ -1,13 +1,21 @@
 package com.yesnewbeebar.brr
 
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yesnewbeebar.brr.ui.BrrApp
 import com.yesnewbeebar.brr.ui.BrrTheme
+import com.yesnewbeebar.brr.ui.HomeScreen
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,5 +75,32 @@ class MainScreenRenderTest {
         compose.onNodeWithText("检查更新").assertIsDisplayed()
         compose.onNodeWithText("访问 GitHub 仓库").assertIsDisplayed()
         compose.onNodeWithText("开源软件许可").assertIsDisplayed()
+    }
+
+    @Test
+    fun log_ticker_expands_and_collapses_without_hiding_start() {
+        compose.setContent {
+            val ctx = LocalContext.current
+            val prefs = Prefs(ctx.applicationContext)
+            val scope = rememberCoroutineScope()
+            val controller = remember {
+                AppController(ctx.applicationContext, prefs, scope).apply {
+                    log = (1..40).joinToString("\n") { "日志第 $it 行" }
+                }
+            }
+            BrrTheme(dark = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    HomeScreen(controller, onPickFiles = { }, onPickDir = { })
+                }
+            }
+        }
+        compose.onNodeWithText("开始出图").assertIsDisplayed()
+        compose.onNodeWithText("展开").assertIsDisplayed()
+        compose.onNodeWithTag("logTicker").performClick()
+        compose.onNodeWithText("收起").assertIsDisplayed()
+        compose.onNodeWithText("开始出图").assertIsDisplayed()
+        compose.onNodeWithTag("logTicker").performClick()
+        compose.onNodeWithText("展开").assertIsDisplayed()
+        compose.onNodeWithText("开始出图").assertIsDisplayed()
     }
 }

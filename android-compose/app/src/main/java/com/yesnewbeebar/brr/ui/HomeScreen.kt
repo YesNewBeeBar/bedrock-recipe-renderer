@@ -1,10 +1,11 @@
 package com.yesnewbeebar.brr.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,9 +35,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +61,7 @@ fun HomeScreen(
     onPickFiles: () -> Unit,
     onPickDir: (String) -> Unit,
 ) {
+    var logExpanded by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -183,47 +192,87 @@ fun HomeScreen(
             )
         }
 
-        // 日志
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                "日志",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                onClick = { controller.viewOutput() },
-                contentPadding = PaddingValues(horizontal = 8.dp),
-            ) { Text("输出位置", fontSize = 12.sp) }
-            TextButton(
-                onClick = { controller.clearLog() },
-                contentPadding = PaddingValues(horizontal = 8.dp),
-            ) { Text("清空", fontSize = 12.sp) }
-        }
-
-        Surface(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        // 日志区：占满剩余高度但不参与页面滚动，所以上面的按钮永远不用往上滑
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.Bottom,
         ) {
-            val logScroll = rememberScrollState()
-            LaunchedEffect(controller.log) {
-                logScroll.scrollTo(logScroll.maxValue)
-            }
-            Box(
-                Modifier.fillMaxSize().verticalScroll(logScroll).padding(12.dp),
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    controller.log.ifBlank { "日志会显示在这里" },
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = if (controller.log.isBlank())
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.onSurface,
+                    "日志",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    onClick = { logExpanded = !logExpanded },
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) { Text(if (logExpanded) "收起" else "展开", fontSize = 12.sp) }
+                TextButton(
+                    onClick = { controller.viewOutput() },
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) { Text("输出位置", fontSize = 12.sp) }
+                TextButton(
+                    onClick = { controller.clearLog() },
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) { Text("清空", fontSize = 12.sp) }
+            }
+            Spacer(Modifier.height(4.dp))
+            LogTicker(
+                log = controller.log,
+                expanded = logExpanded,
+                onToggle = { logExpanded = !logExpanded },
+                modifier = if (logExpanded) Modifier.fillMaxWidth().weight(1f)
+                else Modifier.fillMaxWidth().height(32.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 日志只在一小块视口里显示：默认 32dp 高，底部对齐最新一行、上面露出上一行的下半截；
+ * 点一下展开到日志区的剩余高度（仍受主页高度约束，不撑长页面），再点收起。
+ */
+@Composable
+internal fun LogTicker(
+    log: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scroll = rememberScrollState()
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .testTag("logTicker")
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), shape)
+            .clickable(onClick = onToggle),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val viewportHeight = maxHeight
+            Box(Modifier.fillMaxSize().verticalScroll(scroll, enabled = expanded)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = viewportHeight)
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    Text(
+                        text = log.ifBlank { "日志会显示在这里" },
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = if (log.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         }
+    }
+    // 新的一行到来后等布局算出新的最大滚动值，再贴到底部
+    LaunchedEffect(log, expanded) {
+        withFrameNanos { }
+        scroll.scrollTo(scroll.maxValue)
     }
 }
